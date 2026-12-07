@@ -1,0 +1,68 @@
+name: Sync Upstream AirNote Cloud
+
+# 供通过「Deploy to Cloudflare」按钮创建的仓库一键同步上游新版本：
+# 在本仓库 Actions 页选择本工作流 → Run workflow。推送后 Cloudflare Workers Builds 自动重新部署，
+# Durable Object 中的数据完整保留。
+#
+# 同步策略（不做三方合并，避免对非技术用户产生冲突）：
+#   1. 代码树直接镜像上游 airnote-app/cloud 的 main 分支（含删除），对本仓库代码的自定义修改会被覆盖；
+#   2. wrangler.jsonc 以上游为准，仅保留本仓库的 name / account_id / routes / workers_dev / r2_buckets 与 vars 取值；
+#   3. .github/workflows/ 保持本仓库现状（GITHUB_TOKEN 无 workflows 权限，推送 workflow 变更会被 GitHub 拒绝）；
+#   4. 以 merge 提交记录上游为父提交，兼容 Deploy 按钮生成的「无共同历史」仓库。
+# 需要自定义代码的用户请改用 Fork + Sync fork 路线（见 README）。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: github.repository != 'airnote-app/cloud'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Mirror upstream main (keep wrangler user fields & local workflows)
+        env:
+          UPSTREAM_URL: https://github.com/airnote-app/cloud.git
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch --no-tags upstream main
+
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with upstream."
+            exit 0
+          fi
+
+          cp wrangler.jsonc "$RUNNER_TEMP/wrangler.local.jsonc" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/wrangler.local.jsonc"
+
+          # 仅建立与上游的祖先关系（兼容无共同历史），内容随后整体替换为上游树
+          git merge -s ours --no-commit --allow-unrelated-histories upstream/main
+          git read-tree -u --reset upstream/main
+
+          # 恢复本仓库现有 workflows，并移除上游新增的 workflow 文件（避免推送被拒）
+          if git cat-file -e HEAD:.github/workflows 2>/dev/null; then
+            git checkout HEAD -- .github/workflows
+          fi
+          for f in $(git diff --cached --name-only --diff-filter=A HEAD -- .github/workflows); do
+            git rm -q --cached -- "$f"
+            rm -f -- "$f"
+            echo "::warning::上游新增了 $f，GITHUB_TOKEN 无权推送 workflow 文件，请手动复制到本仓库。"
+          done
+
+          node scripts/merge-wrangler-config.mjs "$RUNNER_TEMP/wrangler.local.jsonc" wrangler.jsonc
+          git add wrangler.jsonc
+
+          git commit -m "chore: sync upstream airnote-app/cloud@$(git rev-parse --short upstream/main)"
+          git push origin HEAD:${{ github.ref_name }}
