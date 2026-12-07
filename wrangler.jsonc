@@ -1,18 +1,20 @@
+// 由 .github/workflows/sync-upstream.yml 自动合并：以上游配置为准，保留本仓库的 name / account_id / routes / route / workers_dev / r2_buckets 与 vars 取值
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // 部署后可在 Cloudflare 面板修改 Worker 名称；上游同步工作流会保留你仓库中的 name 字段
   "name": "airnote-cloud",
   "main": "./src/server/worker.ts",
   "compatibility_date": "2025-11-01",
-  "compatibility_flags": ["nodejs_compat"],
-
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
-
   "durable_objects": {
     "bindings": [
       {
@@ -21,19 +23,17 @@
       }
     ]
   },
-
-  // 只能追加新的迁移 tag，严禁修改或删除已发布的条目
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["AirNoteDurableObject"]
+      "new_sqlite_classes": [
+        "AirNoteDurableObject"
+      ]
     }
   ],
-
   "observability": {
     "enabled": true
   },
-
   "vars": {
     "NODE_ENV": "production",
     "SESSION_TTL_DAYS": "14",
@@ -43,7 +43,4 @@
     "LEGACY_ARGON2": "on",
     "MAX_BACKUP_ATTACHMENT_MB": "30"
   }
-
-  // 可选：开通 R2 后取消注释，附件将改存 R2（不影响已有数据库）
-  // ,"r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "airnote-uploads" }]
 }

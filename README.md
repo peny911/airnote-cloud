@@ -120,6 +120,7 @@ docker compose up -d --build
 
 - **运行架构**：前端静态资源由 Workers Static Assets 边缘托管；`/api/*` 进入单个 SQLite Durable Object（全部用户、笔记、FTS5 索引与默认附件都存在其中）；多端实时同步走 WebSocket Hibernation（心跳由边缘自动应答，空闲不计时长）。
 - **构建 / 部署命令**：部署向导会按 `package.json` 自动预填构建命令 `npm run build` 与部署命令 `npm run deploy`，保持默认即可。
+- **部署后仓库为空、首次构建在「Cloning repository」失败**：通常是 Cloudflare 的 GitHub 应用无权写入新建的仓库。请在 GitHub「Settings → Applications → Installed GitHub Apps → Cloudflare Workers and Pages → Configure」中将仓库访问设为 **All repositories** 并接受待确认的权限更新，或在部署向导中不勾选创建私有仓库；随后删除空仓库与对应 Worker，重新点击部署按钮。
 - **免费额度与限制**：Workers Free 计划无需绑卡，每日 10 万次请求，SQLite Durable Objects 存储账号合计 5 GB（2026-12 在未绑卡免费账号实测：单个实例写入 1.3 GB 正常，Durable Object 单次请求的 CPU 预算足以完成 PBKDF2 登录、Argon2 迁移验签与 20 MB 备份加解密）。附件默认分块存入 Durable Object；如需更大附件空间，可开通 R2（免费 10 GB，需绑卡），在 `wrangler.jsonc` 取消 `r2_buckets` 注释并绑定 `UPLOADS`，旧附件仍可正常读取。
 - **主密钥 `MASTER_KEY`（加密 2FA 密钥）**：部署向导中预填为 `auto`，保持即可——首次启动时自动生成并保存在 Durable Object 中（仅避免明文存储，不隔离整库泄露）。如需自行管理，可在向导中替换为 `openssl rand -hex 32` 生成的 64 位十六进制值；实例首次启动后**不可更改**，否则会拒绝启动并提示恢复原值。
 - **安全差异**：Workers 平台限制 PBKDF2 最多 100,000 次迭代，Cloudflare 实例的密码哈希采用 `PBKDF2-SHA256 (100k)`（Node/Docker 版仍为 Argon2id），两种格式在两端都能验证。
