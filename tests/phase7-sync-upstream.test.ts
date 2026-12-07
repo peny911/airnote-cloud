@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- 纯 ESM 脚本（供 GitHub Actions 直接运行），无类型声明
-import { mergeWranglerConfig, parseJsonc } from '../scripts/merge-wrangler-config.mjs';
+import { mergeWranglerConfig, parseJsonc, sameConfig } from '../scripts/merge-wrangler-config.mjs';
 
 describe('Phase 7 — sync-upstream wrangler.jsonc merge', () => {
   it('parses JSONC with comments, URLs in strings and trailing commas', () => {
@@ -36,6 +36,16 @@ describe('Phase 7 — sync-upstream wrangler.jsonc merge', () => {
       migrations: upstream.migrations,
       vars: { RECOVERY_CODE_HASH: 'sha256', NEW_VAR: 'y' },
     });
+  });
+
+  it('detects when the merged config equals upstream so the upstream file (with comments) is kept', () => {
+    const upstream = { name: 'airnote-cloud', vars: { A: '1', B: '2' }, migrations: [{ tag: 'v1' }] };
+    const unchanged = mergeWranglerConfig({ name: 'airnote-cloud', vars: { B: '2', A: '1' } }, upstream);
+    expect(sameConfig(unchanged, upstream)).toBe(true);
+    const renamed = mergeWranglerConfig({ name: 'my-notes' }, upstream);
+    expect(sameConfig(renamed, upstream)).toBe(false);
+    const withR2 = mergeWranglerConfig({ name: 'airnote-cloud', r2_buckets: [{ binding: 'UPLOADS', bucket_name: 'x' }] }, upstream);
+    expect(sameConfig(withR2, upstream)).toBe(false);
   });
 
   it('parses the real wrangler.jsonc of this repository', async () => {
