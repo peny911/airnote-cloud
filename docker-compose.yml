@@ -1,0 +1,28 @@
+services:
+  airnote:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: airnote-cloud:local
+    container_name: airnote-cloud
+    restart: unless-stopped
+    ports:
+      - "${AIRNOTE_PORT:-3100}:3100"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3100
+      DB_PATH: /app/data/airnote.db
+      UPLOADS_DIR: /app/data/uploads
+      MASTER_KEY: ${MASTER_KEY:-}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-14}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - ./data:/app/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

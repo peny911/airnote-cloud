@@ -1,0 +1,4 @@
+# AirNote Cloudflare Workers 机密模板（Deploy to Cloudflare 部署向导与本地 wrangler dev 使用）
+# MASTER_KEY：加密 2FA 密钥的主密钥。保留 auto 则首次启动时自动生成并保存在 Durable Object 中；
+# 也可替换为 64 位十六进制（openssl rand -hex 32）。实例首次启动后不可再更改。
+MASTER_KEY=auto
