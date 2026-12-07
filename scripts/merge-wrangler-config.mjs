@@ -51,6 +51,17 @@ export function parseJsonc(text) {
   return JSON.parse(stripJsonComments(text));
 }
 
+/** 键顺序无关的深度比较（用于判断合并结果是否与上游配置完全一致）。 */
+export function sameConfig(a, b) {
+  const canonical = (v) =>
+    Array.isArray(v)
+      ? v.map(canonical)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical(v[k])]))
+        : v;
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+}
+
 export function mergeWranglerConfig(local, upstream) {
   const merged = { ...upstream };
   for (const key of USER_OWNED_KEYS) {
@@ -76,6 +87,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const local = parseJsonc(fs.readFileSync(localPath, 'utf8'));
   const upstream = parseJsonc(fs.readFileSync(upstreamPath, 'utf8'));
   const merged = mergeWranglerConfig(local, upstream);
+  if (sameConfig(merged, upstream)) {
+    // 没有个人化差异：原样保留上游文件（含注释与可选配置示例）
+    console.log('wrangler.jsonc: no user-specific differences; kept upstream file as-is');
+    process.exit(0);
+  }
   fs.writeFileSync(
     upstreamPath,
     `// 由 .github/workflows/sync-upstream.yml 自动合并：以上游配置为准，保留本仓库的 ${USER_OWNED_KEYS.join(' / ')} 与 vars 取值\n${JSON.stringify(merged, null, 2)}\n`,
